@@ -1,8 +1,6 @@
 <script lang="ts">
-	import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
-	import { buttonVariants } from '$lib/components/ui/button/index.js';
-	import { Card } from '$lib/components/ui/card';
 	import { createAutoScrollController } from '$lib/hooks/use-auto-scroll.svelte';
 	import { useThrottle } from '$lib/hooks/use-throttle.svelte';
 	import { formatReasoningPreview } from '$lib/utils';
@@ -21,6 +19,7 @@
 		rawContent?: string;
 		isStreaming?: boolean;
 		onToggle?: () => void;
+		classContent?: string;
 		children: Snippet;
 	}
 
@@ -35,6 +34,7 @@
 		rawContent,
 		isStreaming = false,
 		onToggle,
+		classContent = 'whitespace-pre-wrap break-words leading-8',
 		children
 	}: Props = $props();
 
@@ -61,7 +61,6 @@
 	});
 
 	$effect(() => {
-		// Only auto-scroll when open and streaming
 		autoScroll.updateInterval(open && isStreaming);
 	});
 
@@ -78,57 +77,43 @@
 	}}
 	class={className}
 >
-	<Card class="gap-0 border-muted bg-muted/30 py-0">
-		<Collapsible.Trigger class="flex w-full cursor-pointer items-start justify-between gap-2 p-3">
-			<div class="flex min-w-0 items-center gap-2">
-				<div class="flex items-center gap-2 text-muted-foreground">
-					{#if IconComponent}
-						<IconComponent class={iconClass} />
-					{/if}
+	<Collapsible.Trigger
+		class="group flex w-full cursor-pointer items-center gap-1.5 py-1 text-left select-none"
+	>
+		{#if IconComponent}
+			<IconComponent class={iconClass} />
+		{/if}
 
-					<span class="font-mono text-sm font-medium">{title}</span>
+		<div class="flex items-center gap-1.5 min-w-0">
+			<span class="truncate text-[15px] font-medium text-muted-foreground">{title}</span>
 
-					{#if subtitle}
-						<span class="text-xs italic">{subtitle}</span>
-					{/if}
-				</div>
+			{#if subtitle}
+				<span class="text-[15px] text-muted-foreground shrink-0">{subtitle}</span>
+			{/if}
 
-				{#if displayedPreview && !showThoughtInProgress}
-					<div class="flex min-w-0 items-baseline justify-between gap-2">
-						<div class="w-3/4 truncate text-xs text-muted-foreground/80">
-							{displayedPreview}
-						</div>
-						{#if displayedOverflow > 0}
-							<span class="shrink-0 text-xs text-muted-foreground/60"
-								>{displayedOverflow}+ chars</span
-							>
-						{/if}
-					</div>
-				{/if}
+			<div class="transition-transform duration-200 shrink-0" class:rotate-180={open}>
+				<ChevronDown class="h-4 w-4 text-muted-foreground" />
 			</div>
+		</div>
+	</Collapsible.Trigger>
 
-			<div
-				class={buttonVariants({
-					variant: 'ghost',
-					size: 'sm',
-					class: 'h-6 w-6 p-0 text-muted-foreground hover:text-foreground'
-				})}
-			>
-				<ChevronsUpDownIcon class="h-4 w-4" />
+	{#if displayedPreview && !open}
+		<div class="text-[13px] text-muted-foreground mt-0.5 line-clamp-1">
+			{displayedPreview}
+		</div>
+	{/if}
 
-				<span class="sr-only">Toggle content</span>
-			</div>
-		</Collapsible.Trigger>
-
-		<Collapsible.Content>
-			<div
-				bind:this={contentContainer}
-				class="overflow-y-auto border-t border-muted px-3 pb-3"
-				onscroll={handleScroll}
-				style="min-height: var(--min-message-height); max-height: var(--max-message-height);"
-			>
+	<Collapsible.Content>
+		<div
+			class="ml-2 mt-3 border-l border-border pl-4"
+			bind:this={contentContainer}
+			class:overflow-y-auto={open}
+			onscroll={handleScroll}
+			style="min-height: var(--min-message-height); max-height: var(--max-message-height);"
+		>
+			<div class={classContent}>
 				{@render children()}
 			</div>
-		</Collapsible.Content>
-	</Card>
+		</div>
+	</Collapsible.Content>
 </Collapsible.Root>

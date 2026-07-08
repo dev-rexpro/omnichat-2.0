@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { PanelLeftClose, PanelLeftOpen, X } from '@lucide/svelte';
+	import { PanelLeftClose, PanelLeftOpen, X, Ratio } from '@lucide/svelte';
 	import {
 		ActionIcon,
-		Logo,
 		SidebarNavigationConversationList,
 		SidebarNavigationActions
 	} from '$lib/components/app';
@@ -178,12 +177,12 @@
 				onmouseleave={() => (logoHovered = false)}
 			>
 				<ActionIcon
-					icon={!isExpandedMode && logoHovered && innerWidth > 768 ? PanelLeftOpen : Logo}
+					icon={!isExpandedMode && logoHovered && innerWidth > 768 ? PanelLeftOpen : Ratio}
 					size="lg"
-					iconSize="h-4.5 w-4.5 md:h-4 md:w-4"
-					class="{isExpandedMode
-						? 'bg-muted! md:bg-foreground/5!'
-						: 'bg-transparent!'} md:h-9 md:w-9 h-10 w-10 rounded-full md:hover:bg-foreground/10! pointer-events-auto"
+					iconSize={!isExpandedMode && logoHovered && innerWidth > 768 ? 'text-muted-foreground h-4.5 w-4.5 md:h-4 md:w-4' : 'text-white dark:text-black size-5 md:size-5'}
+					class="pointer-events-auto rounded-lg md:h-9 md:w-9 h-10 w-10 {!isExpandedMode && logoHovered && innerWidth > 768
+						? 'bg-transparent! md:hover:bg-foreground/10!'
+						: 'bg-black! dark:bg-white!'}"
 					href={isExpandedMode ? ROUTES.START : undefined}
 					onclick={isExpandedMode ? undefined : toggleExpandedMode}
 					tooltip={isExpandedMode ? undefined : 'Open Sidebar'}
@@ -205,7 +204,7 @@
 						icon={isMobile.current ? X : PanelLeftClose}
 						size="lg"
 						iconSize="h-4.5 w-4.5 md:h-4 md:w-4"
-						class="backdrop-blur-none md:h-9 md:w-9 h-10 w-10 rounded-full mr-1 hover:bg-accent!"
+						class="backdrop-blur-none md:h-9 md:w-9 h-10 w-10 rounded-lg mr-1 hover:bg-accent!"
 						onclick={toggleExpandedMode}
 						tooltip="Close Sidebar"
 						tooltipSide={TooltipSide.LEFT}

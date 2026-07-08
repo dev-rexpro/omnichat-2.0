@@ -15,10 +15,10 @@
 <Tooltip.Root>
 	<Tooltip.Trigger class="w-full">
 		<Button
-			class="file-upload-button md:h-8 md:w-8 h-9 w-9 rounded-full p-0"
+			class="file-upload-button md:h-8 md:w-8 h-9 w-9 rounded-full p-0 hover:bg-accent!"
 			{disabled}
 			{onclick}
-			variant="secondary"
+			variant="ghost"
 			type="button"
 		>
 			<span class="sr-only">{ATTACHMENT_TOOLTIP_TEXT}</span>

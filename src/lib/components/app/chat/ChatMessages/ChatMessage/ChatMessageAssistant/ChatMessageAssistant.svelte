@@ -10,7 +10,7 @@
 	import { getMessageEditContext } from '$lib/contexts';
 	import { useProcessingState } from '$lib/hooks/use-processing-state.svelte';
 	import { isLoading, isChatStreaming } from '$lib/stores/chat.svelte';
-	import { copyToClipboard, deriveAgenticSections, modelLoadProgressText } from '$lib/utils';
+	import { copyToClipboard, deriveAgenticSections, formatPerformanceTime, modelLoadProgressText } from '$lib/utils';
 	import { AgenticSectionType } from '$lib/enums';
 	import { REASONING_TAGS } from '$lib/constants/agentic';
 	import { tick } from 'svelte';
@@ -280,6 +280,90 @@
 		</div>
 	{/if}
 
+	{#if displayedModel}
+		<div
+			bind:this={statsContainerEl}
+			class="mb-1 inline-flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+		>
+			{#if isRouter}
+				<ModelsSelectorDropdown
+					currentModel={pendingModel ?? displayedModel}
+					disabled={isLoading()}
+					onModelChange={async (modelId: string, modelName: string) => {
+						const status = modelsStore.getModelStatus(modelId);
+
+						if (status !== ServerModelStatus.LOADED) {
+							pendingModel = modelId;
+
+							try {
+								await modelsStore.loadModel(modelId);
+							} finally {
+								pendingModel = null;
+							}
+						}
+
+						onRegenerate(modelName);
+						return true;
+					}}
+				/>
+			{:else}
+				<ModelBadge model={displayedModel || undefined} onclick={handleCopyModel} />
+			{/if}
+
+			{#if message.timestamp && !editCtx.isEditing}
+				{@const date = new Date(message.timestamp)}
+				<span class="text-muted-foreground/70">{date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+			{/if}
+
+			{#if currentConfig.showMessageStats && message.timings}
+				{@const agentic = message.timings.agentic}
+				{@const promptTokens = agentic ? agentic.llm.prompt_n : message.timings.prompt_n}
+				{@const predictedTokens = agentic ? agentic.llm.predicted_n : message.timings.predicted_n}
+				{@const promptMs = agentic ? agentic.llm.prompt_ms : message.timings.prompt_ms}
+				{@const predictedMs = agentic ? agentic.llm.predicted_ms : message.timings.predicted_ms}
+				{@const totalTokens = (promptTokens ?? 0) + (predictedTokens ?? 0)}
+				{@const totalTime = ((promptMs ?? 0) + (predictedMs ?? 0))}
+				{@const formattedTime = totalTime > 0 ? formatPerformanceTime(totalTime) : null}
+				
+				{#if formattedTime}
+					<span class="text-muted-foreground/70">{formattedTime}</span>
+				{/if}
+				{#if totalTokens > 0}
+					<span class="text-muted-foreground/70">{totalTokens.toLocaleString()} tokens</span>
+				{/if}
+			{/if}
+
+			{#if currentConfig.showMessageStats && message.timings && message.timings.predicted_n && message.timings.predicted_ms}
+				{@const agentic = message.timings.agentic}
+				<ChatMessageStatistics
+					promptTokens={agentic ? agentic.llm.prompt_n : message.timings.prompt_n}
+					promptMs={agentic ? agentic.llm.prompt_ms : message.timings.prompt_ms}
+					predictedTokens={agentic ? agentic.llm.predicted_n : message.timings.predicted_n}
+					predictedMs={agentic ? agentic.llm.predicted_ms : message.timings.predicted_ms}
+					agenticTimings={agentic}
+					onActiveViewChange={handleStatsViewChange}
+				/>
+			{:else if isLoading() && currentConfig.showMessageStats}
+				{@const liveStats = processingState.getLiveProcessingStats()}
+				{@const genStats = processingState.getLiveGenerationStats()}
+				{@const promptProgress = processingState.processingState?.promptProgress}
+				{@const isStillProcessingPrompt =
+					promptProgress && promptProgress.processed < promptProgress.total}
+
+				{#if liveStats || genStats}
+					<ChatMessageStatistics
+						isLive
+						isProcessingPrompt={!!isStillProcessingPrompt}
+						promptTokens={liveStats?.tokensProcessed}
+						promptMs={liveStats?.timeMs}
+						predictedTokens={genStats?.tokensGenerated}
+						predictedMs={genStats?.timeMs}
+					/>
+				{/if}
+			{/if}
+		</div>
+	{/if}
+
 	{#if editCtx.isEditing}
 		<ChatMessageEditForm />
 	{:else if message.role === MessageRole.ASSISTANT}
@@ -312,69 +396,6 @@
 			</div>
 		</div>
 	{/if}
-
-	<div class="info my-6 grid gap-4 tabular-nums">
-		{#if displayedModel}
-			<div
-				bind:this={statsContainerEl}
-				class="inline-flex flex-wrap items-start gap-2 text-xs text-muted-foreground"
-			>
-				{#if isRouter}
-					<ModelsSelectorDropdown
-						currentModel={pendingModel ?? displayedModel}
-						disabled={isLoading()}
-						onModelChange={async (modelId: string, modelName: string) => {
-							const status = modelsStore.getModelStatus(modelId);
-
-							if (status !== ServerModelStatus.LOADED) {
-								pendingModel = modelId;
-
-								try {
-									await modelsStore.loadModel(modelId);
-								} finally {
-									pendingModel = null;
-								}
-							}
-
-							onRegenerate(modelName);
-							return true;
-						}}
-					/>
-				{:else}
-					<ModelBadge model={displayedModel || undefined} onclick={handleCopyModel} />
-				{/if}
-
-				{#if currentConfig.showMessageStats && message.timings && message.timings.predicted_n && message.timings.predicted_ms}
-					{@const agentic = message.timings.agentic}
-					<ChatMessageStatistics
-						promptTokens={agentic ? agentic.llm.prompt_n : message.timings.prompt_n}
-						promptMs={agentic ? agentic.llm.prompt_ms : message.timings.prompt_ms}
-						predictedTokens={agentic ? agentic.llm.predicted_n : message.timings.predicted_n}
-						predictedMs={agentic ? agentic.llm.predicted_ms : message.timings.predicted_ms}
-						agenticTimings={agentic}
-						onActiveViewChange={handleStatsViewChange}
-					/>
-				{:else if isLoading() && currentConfig.showMessageStats}
-					{@const liveStats = processingState.getLiveProcessingStats()}
-					{@const genStats = processingState.getLiveGenerationStats()}
-					{@const promptProgress = processingState.processingState?.promptProgress}
-					{@const isStillProcessingPrompt =
-						promptProgress && promptProgress.processed < promptProgress.total}
-
-					{#if liveStats || genStats}
-						<ChatMessageStatistics
-							isLive
-							isProcessingPrompt={!!isStillProcessingPrompt}
-							promptTokens={liveStats?.tokensProcessed}
-							promptMs={liveStats?.timeMs}
-							predictedTokens={genStats?.tokensGenerated}
-							predictedMs={genStats?.timeMs}
-						/>
-					{/if}
-				{/if}
-			</div>
-		{/if}
-	</div>
 
 	{#if message.timestamp && !editCtx.isEditing}
 		<ChatMessageActionIcons

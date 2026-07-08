@@ -1,4 +1,5 @@
 import { getAuthHeaders, getJsonHeaders, getProviderConfig, resolveApiUrl } from '$lib/utils/api-headers';
+import { resolveProviderApiUrl, getProviderJsonHeaders } from '$lib/utils/cors-proxy';
 import { formatAttachmentText } from '$lib/utils/formatters';
 import { isAbortError } from '$lib/utils/abort';
 import { streamIdentity } from '$lib/utils/stream-identity';
@@ -277,13 +278,14 @@ export class ChatService {
 		});
 
 		// Filter out image attachments if the model doesn't support vision
-		if (options.model && !modelsStore.modelSupportsVision(options.model)) {
+		const resolvedModel = options.model || modelsStore.selectedModelName;
+		if (resolvedModel && !modelsStore.modelSupportsVision(resolvedModel)) {
 			normalizedMessages.forEach((msg) => {
 				if (Array.isArray(msg.content)) {
 					msg.content = msg.content.filter((part: ApiChatMessageContentPart) => {
 						if (part.type === ContentPartType.IMAGE_URL) {
 							console.info(
-								`[ChatService] Skipping image attachment in message history (model "${options.model}" does not support vision)`
+								`[ChatService] Skipping image attachment in message history (model "${resolvedModel}" does not support vision)`
 							);
 
 							return false;
@@ -311,8 +313,7 @@ export class ChatService {
 					tool_calls: msg.tool_calls,
 					tool_call_id: msg.tool_call_id
 				};
-				// Include reasoning_content from the dedicated field
-				if (!excludeReasoningFromContext && msg.reasoning_content) {
+				if (!isProviderMode() && !excludeReasoningFromContext && msg.reasoning_content) {
 					mapped.reasoning_content = msg.reasoning_content;
 				}
 				return mapped;
@@ -415,14 +416,14 @@ export class ChatService {
 		}
 
 		try {
-			const headers: Record<string, string> = { ...getJsonHeaders() };
+			const headers: Record<string, string> = { ...getProviderJsonHeaders() };
 			// tag streaming requests with the conversation id, this single header is the opt in for the
 			// server side replay buffer and powers discoverActiveStream on tab reopen. with an explicit
 			// model the ::model suffix keeps the per model session distinct
 		if (stream && !isProviderMode() && conversationId) {
 			headers['X-Conversation-Id'] = streamIdentity(conversationId, options.model);
 		}
-			const response = await fetch(resolveApiUrl(API_CHAT.COMPLETIONS), {
+			const response = await fetch(resolveProviderApiUrl(API_CHAT.COMPLETIONS), {
 				method: 'POST',
 				headers,
 				body: JSON.stringify(requestBody),
@@ -548,9 +549,9 @@ export class ChatService {
 		if (model) body.model = model;
 
 		try {
-			const res = await fetch(resolveApiUrl(API_CHAT.CONTROL), {
+			const res = await fetch(resolveProviderApiUrl(API_CHAT.CONTROL), {
 				method: 'POST',
-				headers: getJsonHeaders(),
+				headers: getProviderJsonHeaders(),
 				body: JSON.stringify(body)
 			});
 
@@ -732,7 +733,7 @@ export class ChatService {
 					tool_call_id: msg.tool_call_id
 				};
 
-				if (!excludeReasoning && msg.reasoning_content) {
+				if (!isProviderMode() && !excludeReasoning && msg.reasoning_content) {
 					mapped.reasoning_content = msg.reasoning_content;
 				}
 
@@ -747,9 +748,9 @@ export class ChatService {
 		}
 
 		try {
-			await fetch(resolveApiUrl(API_CHAT.COMPLETIONS), {
+			await fetch(resolveProviderApiUrl(API_CHAT.COMPLETIONS), {
 				method: 'POST',
-				headers: getJsonHeaders(),
+				headers: getProviderJsonHeaders(),
 				body: JSON.stringify(requestBody),
 				signal
 			});
@@ -825,6 +826,8 @@ export class ChatService {
 		let decoder = new TextDecoder();
 		let aggregatedContent = '';
 		let fullReasoningContent = '';
+		let reasoningStartTime: number | undefined;
+		let reasoningEndTime: number | undefined;
 		let aggregatedToolCalls: ApiChatCompletionToolCall[] = [];
 		let lastTimings: ChatMessageTimings | undefined;
 		let streamFinished = false;
@@ -954,8 +957,9 @@ export class ChatService {
 							try {
 								const parsed: ApiChatCompletionStreamChunk = JSON.parse(data);
 								const choice = parsed.choices?.[0];
-								const content = choice?.delta?.content;
-								const reasoningContent = choice?.delta?.reasoning_content;
+							const content = choice?.delta?.content;
+							const reasoningContent =
+								choice?.delta?.reasoning_content || choice?.delta?.reasoning;
 								const toolCalls = choice?.delta?.tool_calls;
 								const timings = parsed.timings;
 								const promptProgress = parsed.prompt_progress;
@@ -976,6 +980,10 @@ export class ChatService {
 								}
 
 								if (timings) {
+									if (reasoningStartTime !== undefined) {
+										const endTime = reasoningEndTime || Date.now();
+										timings.reasoning_ms = Math.max(0, endTime - reasoningStartTime);
+									}
 									ChatService.notifyTimings(timings, promptProgress, onTimings);
 									lastTimings = timings;
 								}
@@ -993,6 +1001,10 @@ export class ChatService {
 										thinkingBuffer = extracted.newThinkingBuffer;
 
 										if (extracted.reasoning.trim()) {
+											if (reasoningStartTime === undefined) {
+												reasoningStartTime = Date.now();
+											}
+											reasoningEndTime = Date.now();
 											fullReasoningContent += extracted.reasoning;
 											if (!abortSignal?.aborted) {
 												onReasoningChunk?.(extracted.reasoning);
@@ -1015,6 +1027,10 @@ export class ChatService {
 
 								if (reasoningContent) {
 									finalizeOpenToolCallBatch();
+									if (reasoningStartTime === undefined) {
+										reasoningStartTime = Date.now();
+									}
+									reasoningEndTime = Date.now();
 									fullReasoningContent += reasoningContent;
 									if (!abortSignal?.aborted) {
 										onReasoningChunk?.(reasoningContent);
@@ -1089,6 +1105,13 @@ export class ChatService {
 				const finalToolCalls =
 					aggregatedToolCalls.length > 0 ? JSON.stringify(aggregatedToolCalls) : undefined;
 
+				const timings = lastTimings || {};
+				if (reasoningStartTime !== undefined) {
+					const endTime = reasoningEndTime || Date.now();
+					timings.reasoning_ms = Math.max(0, endTime - reasoningStartTime);
+				}
+				lastTimings = timings;
+
 				onComplete?.(
 					aggregatedContent,
 					fullReasoningContent || undefined,
@@ -1153,7 +1176,7 @@ export class ChatService {
 			}
 
 		const content = data.choices[0]?.message?.content || '';
-		const reasoningContent = data.choices[0]?.message?.reasoning_content;
+		const reasoningContent = data.choices[0]?.message?.reasoning_content || data.choices[0]?.message?.reasoning;
 		const toolCalls = data.choices[0]?.message?.tool_calls;
 
 		let serializedToolCalls: string | undefined;

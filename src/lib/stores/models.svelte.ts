@@ -11,6 +11,7 @@ import {
 } from '$lib/utils/chat-template-thinking-detector';
 import { TTLCache, getAuthHeaders } from '$lib/utils';
 import { getProviderConfig, resolveApiUrl, getJsonHeaders } from '$lib/utils/api-headers';
+import { resolveProviderApiUrl, getProviderJsonHeaders } from '$lib/utils/cors-proxy';
 import {
 	MODEL_PROPS_CACHE_TTL_MS,
 	MODEL_PROPS_CACHE_MAX_ENTRIES,
@@ -380,9 +381,9 @@ class ModelsStore {
 		try {
 			this.loading = true;
 			this.error = null;
-			const url = resolveApiUrl('./v1/models');
+			const url = resolveProviderApiUrl('./v1/models');
 			const response = await fetch(url, {
-				headers: getJsonHeaders()
+				headers: getProviderJsonHeaders()
 			});
 
 			if (!response.ok) {
@@ -394,12 +395,14 @@ class ModelsStore {
 						const parsed = JSON.parse(bodyText);
 						msg = parsed?.error?.message || parsed?.message || bodyText;
 					} catch {
-						// JSON parse failed, use raw body text
 						msg = bodyText || response.statusText;
 					}
-				} catch (e) {
-					// Failed to read response body
+				} catch {
 					msg = response.statusText;
+				}
+				const providerName = providerConfig.providerName;
+				if (providerName === 'nvidia' && url.includes('/cors-proxy')) {
+					msg = `NVIDIA NIM requires a CORS proxy. The proxy returned an error (${response.status}): ${msg}. Ensure llama-server is running with CORS proxy enabled on localhost:8080.`;
 				}
 				throw new Error(`Failed to fetch models (${response.status}): ${msg}`);
 			}

@@ -27,6 +27,8 @@ const PROVIDER_DEFAULT_BASE_URLS: Record<string, string> = {
 	custom: ''
 };
 
+export const PROVIDERS_REQUIRING_CORS_PROXY = new Set(['nvidia']);
+
 /**
  * Get authorization headers for API requests
  * Includes provider-specific auth headers
@@ -99,6 +101,10 @@ export function resolveApiUrl(path: string): string {
 
 export function getProviderBaseUrl(providerName: string): string {
 	return PROVIDER_DEFAULT_BASE_URLS[providerName] || '';
+}
+
+export function isCorsProxyRequired(providerName: string): boolean {
+	return PROVIDERS_REQUIRING_CORS_PROXY.has(providerName);
 }
 
 /**

@@ -13,6 +13,6 @@
 		tooltip="Scroll to bottom"
 		size="lg"
 		iconSize="h-4 w-4"
-		class="h-9 w-9 rounded-full bg-accent text-accent-foreground absolute bottom-4 shadow-md"
+		class="h-9 w-9 rounded-lg bg-accent text-accent-foreground absolute bottom-4 shadow-md"
 	/>
 </div>

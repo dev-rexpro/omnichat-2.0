@@ -21,6 +21,7 @@ import { config } from '$lib/stores/settings.svelte';
 import { agenticStore } from '$lib/stores/agentic.svelte';
 import { mcpStore } from '$lib/stores/mcp.svelte';
 import { contextSize, isRouterMode } from '$lib/stores/server.svelte';
+import { toast } from 'svelte-sonner';
 import {
 	selectedModelName,
 	modelsStore,
@@ -60,7 +61,8 @@ import {
 	ErrorDialogType,
 	MessageRole,
 	MessageType,
-	StreamConnectionState
+	StreamConnectionState,
+	AttachmentType
 } from '$lib/enums';
 
 interface ConversationStateEntry {
@@ -1354,6 +1356,19 @@ class ChatStore {
 			}
 		}
 
+		const resolvedModelForVision = effectiveModel || modelsStore.selectedModelName;
+		if (resolvedModelForVision && !modelsStore.modelSupportsVision(resolvedModelForVision)) {
+			const hasImages = allMessages.some((msg) =>
+				msg.extra?.some((extra) => extra.type === AttachmentType.IMAGE)
+			);
+
+			if (hasImages) {
+				toast.error(
+					`Model ${resolvedModelForVision} does not support image input. Images will be excluded.`
+				);
+			}
+		}
+
 		await ChatService.sendMessage(
 			allMessages,
 			{
@@ -1856,11 +1871,24 @@ class ChatStore {
 
 			const abortController = this.getOrCreateAbortController(msg.convId);
 
-			await ChatService.sendMessage(
-				contextWithContinue,
-				{
-					...this.getApiOptions(),
-					continueFinalMessage: true,
+		const resolvedModelForVision = modelsStore.selectedModelName;
+		if (resolvedModelForVision && !modelsStore.modelSupportsVision(resolvedModelForVision)) {
+			const hasImages = contextWithContinue.some((msg) =>
+				msg.extra?.some((extra: DatabaseMessageExtra) => extra.type === AttachmentType.IMAGE)
+			);
+
+			if (hasImages) {
+				toast.error(
+					`Model ${resolvedModelForVision} does not support image input. Images will be excluded.`
+				);
+			}
+		}
+
+		await ChatService.sendMessage(
+			contextWithContinue,
+			{
+				...this.getApiOptions(),
+				continueFinalMessage: true,
 					onConnectionState: (state: StreamConnectionState) => {
 						if (msg.convId === conversationsStore.activeConversation?.id) {
 							this.streamConnectionState = state;

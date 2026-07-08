@@ -34,6 +34,7 @@
 		onSystemPromptClick?: () => void;
 		onMcpPromptClick?: () => void;
 		onMcpResourcesClick?: () => void;
+		onVoiceModeClick?: () => void;
 	}
 
 	let {
@@ -52,8 +53,11 @@
 		onStop,
 		onSystemPromptClick,
 		onMcpPromptClick,
-		onMcpResourcesClick
+		onMcpResourcesClick,
+		onVoiceModeClick
 	}: Props = $props();
+
+	let isVoiceMode = $derived(!canSend);
 
 	let currentConfig = $derived(config());
 
@@ -142,7 +146,7 @@
 			variant="secondary"
 			onclick={() =>
 				ChatService.stopReasoning(activeMessage?.completionId ?? '', activeMessage?.model)}
-			class="group h-8 w-8 rounded-full p-0"
+			class="group h-8 w-8 rounded-lg p-0"
 			title="Skip reasoning"
 		>
 			<span class="sr-only">Skip reasoning</span>
@@ -156,7 +160,7 @@
 			type="button"
 			variant="secondary"
 			onclick={onStop}
-			class="group h-8 w-8 rounded-full p-0 hover:bg-destructive/10!"
+			class="group h-8 w-8 rounded-lg p-0 hover:bg-destructive/10!"
 		>
 			<span class="sr-only">Stop</span>
 
@@ -164,14 +168,15 @@
 				class="h-8 w-8 fill-muted-foreground stroke-muted-foreground group-hover:fill-destructive group-hover:stroke-destructive hover:fill-destructive hover:stroke-destructive"
 			/>
 		</Button>
-	{:else if shouldShowRecordButton}
-		<ChatFormActionRecord {disabled} {hasAudioModality} {isLoading} {isRecording} {onMicClick} />
 	{:else}
+		<ChatFormActionRecord {disabled} {hasAudioModality} {isLoading} {isRecording} {onMicClick} />
 		<ChatFormActionSubmit
-			canSend={canSend && (showModelSelector ? hasModelSelected && isSelectedModelInCache : true)}
+			canSend={isVoiceMode ? true : canSend && (showModelSelector ? hasModelSelected && isSelectedModelInCache : true)}
 			{disabled}
 			tooltipLabel={submitTooltip}
 			showErrorState={showModelSelector && hasModelSelected && !isSelectedModelInCache}
+			{isVoiceMode}
+			onclickVoiceMode={onVoiceModeClick}
 		/>
 	{/if}
 </div>

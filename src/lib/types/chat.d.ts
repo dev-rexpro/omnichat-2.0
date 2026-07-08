@@ -53,6 +53,7 @@ export interface ChatMessageTimings {
 	predicted_n?: number;
 	prompt_ms?: number;
 	prompt_n?: number;
+	reasoning_ms?: number;
 	agentic?: ChatMessageAgenticTimings;
 }
 
@@ -67,6 +68,7 @@ export interface ChatMessageAgenticTimings {
 		predicted_ms: number;
 		prompt_n: number;
 		prompt_ms: number;
+		reasoning_ms?: number;
 	};
 }
 
@@ -77,6 +79,7 @@ export interface ChatMessageAgenticTurnStats {
 		predicted_ms: number;
 		prompt_n: number;
 		prompt_ms: number;
+		reasoning_ms?: number;
 	};
 	toolCalls: ChatMessageToolCallTiming[];
 	toolsMs: number;

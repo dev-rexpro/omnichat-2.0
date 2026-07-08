@@ -184,7 +184,7 @@
 						tooltipSide={TooltipSide.RIGHT}
 						size="lg"
 						iconSize="h-4 w-4"
-						class="h-9 w-9 rounded-full hover:bg-accent! {isActive
+						class="h-9 w-9 rounded-lg hover:bg-accent! {isActive
 							? 'bg-accent text-accent-foreground'
 							: ''}"
 						onclick={itemOnClick}

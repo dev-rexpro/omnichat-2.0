@@ -8,6 +8,8 @@ import {
 	CORS_PROXY_HEADER_PREFIX,
 	CORS_PROXY_URL_PARAM
 } from '$lib/constants';
+import { getJsonHeaders, getProviderConfig, isCorsProxyRequired, resolveApiUrl } from '$lib/utils/api-headers';
+import { serverStore } from '$lib/stores/server.svelte';
 
 /**
  * Build a proxied URL that routes through llama-server's CORS proxy.
@@ -36,4 +38,32 @@ export function buildProxiedHeaders(headers: Record<string, string>): Record<str
 	}
 
 	return proxiedHeaders;
+}
+
+/**
+ * Resolve an API URL for the current provider, routing through the CORS proxy
+ * if the provider requires it (e.g. NVIDIA).
+ * @param path - API path relative to the provider base URL
+ * @returns Resolved URL string, proxied if needed
+ */
+export function resolveProviderApiUrl(path: string): string {
+	const providerConfig = getProviderConfig();
+	const url = resolveApiUrl(path);
+
+	if (isCorsProxyRequired(providerConfig.providerName) && serverStore.props?.cors_proxy_enabled) {
+		return buildProxiedUrl(url).toString();
+	}
+
+	return url;
+}
+
+export function getProviderJsonHeaders(): Record<string, string> {
+	const providerConfig = getProviderConfig();
+	const headers = getJsonHeaders();
+
+	if (isCorsProxyRequired(providerConfig.providerName) && serverStore.props?.cors_proxy_enabled) {
+		return buildProxiedHeaders(headers);
+	}
+
+	return headers;
 }

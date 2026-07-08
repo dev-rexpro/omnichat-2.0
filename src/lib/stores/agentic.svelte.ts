@@ -625,10 +625,14 @@ class AgenticStore {
 					agenticTimings.llm.predicted_ms += turnTimings.predicted_ms || 0;
 					agenticTimings.llm.prompt_n += turnTimings.prompt_n || 0;
 					agenticTimings.llm.prompt_ms += turnTimings.prompt_ms || 0;
+					if (turnTimings.reasoning_ms) {
+						agenticTimings.llm.reasoning_ms = (agenticTimings.llm.reasoning_ms || 0) + turnTimings.reasoning_ms;
+					}
 					turnStats.llm.predicted_n = turnTimings.predicted_n || 0;
 					turnStats.llm.predicted_ms = turnTimings.predicted_ms || 0;
 					turnStats.llm.prompt_n = turnTimings.prompt_n || 0;
 					turnStats.llm.prompt_ms = turnTimings.prompt_ms || 0;
+					turnStats.llm.reasoning_ms = turnTimings.reasoning_ms;
 				}
 			} catch (error) {
 				if (signal?.aborted) {

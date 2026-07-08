@@ -75,8 +75,8 @@
 					<DropdownMenu.Trigger
 						{...props}
 						class={cn(
-							buttonVariants({ variant: 'secondary' }),
-							'file-upload-button h-8 w-8 cursor-pointer rounded-full p-0'
+							buttonVariants({ variant: 'ghost' }),
+							'file-upload-button h-8 w-8 cursor-pointer rounded-full p-0 hover:bg-accent!'
 						)}
 						{disabled}
 					>

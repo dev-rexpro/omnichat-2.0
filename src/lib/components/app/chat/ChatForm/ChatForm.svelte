@@ -490,7 +490,7 @@
 	/>
 
 	<div
-		class="{INPUT_CLASSES} overflow-hidden rounded-4xl md:rounded-3xl backdrop-blur-md {disabled
+		class="bg-white/70 dark:bg-muted/40 border border-black/10 dark:border-white/10 shadow-sm outline-none text-foreground overflow-hidden rounded-[20px] backdrop-blur-md {disabled
 			? 'cursor-not-allowed opacity-60'
 			: ''}"
 		data-slot="input-area"

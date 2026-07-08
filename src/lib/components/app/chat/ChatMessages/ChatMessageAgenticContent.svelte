@@ -158,7 +158,7 @@
 			return showToolCallInProgress;
 		}
 
-		if (section.type === AgenticSectionType.REASONING_PENDING) {
+		if (section.type === AgenticSectionType.REASONING_PENDING || section.type === AgenticSectionType.REASONING) {
 			return showThoughtInProgress;
 		}
 
@@ -187,6 +187,39 @@
 			toolCalls: stats.toolCalls,
 			llm: stats.llm
 		};
+	}
+
+	function getTurnStatsForSectionIndex(index: number) {
+		for (let turnIdx = 0; turnIdx < turnGroups.length; turnIdx++) {
+			if (turnGroups[turnIdx].flatIndices.includes(index)) {
+				return message?.timings?.agentic?.perTurn?.[turnIdx];
+			}
+		}
+		return undefined;
+	}
+
+	function getReasoningTitle(index: number, section: AgenticSection): string {
+		if (section.wasInterrupted) {
+			return hasReasoningError ? 'Error' : 'Cancelled';
+		}
+		if (section.type === AgenticSectionType.REASONING_PENDING) {
+			return 'Thinking...';
+		}
+
+		const turnStats = turnGroups.length > 1 ? getTurnStatsForSectionIndex(index) : undefined;
+		const reasoningMs = turnStats?.llm?.reasoning_ms ?? message?.timings?.reasoning_ms;
+
+		if (reasoningMs === undefined) {
+			return 'Thought for less than a second';
+		}
+		if (reasoningMs < 1000) {
+			return 'Thought for less than a second';
+		}
+		const seconds = Math.round(reasoningMs / 1000);
+		if (seconds === 1) {
+			return 'Thought for 1 second';
+		}
+		return `Thought for ${seconds} seconds`;
 	}
 </script>
 
@@ -293,62 +326,44 @@
 							{/if}
 						{/each}
 					</div>
-				{:else}
-					<div class="rounded bg-muted/30 p-2 text-xs text-muted-foreground italic">No output</div>
 				{/if}
 			</div>
 		</CollapsibleContentBlock>
 	{:else if section.type === AgenticSectionType.REASONING}
-		{@const reasoningSubtitle = section.wasInterrupted
-			? hasReasoningError
-				? 'Error'
-				: 'Cancelled'
-			: isStreaming
-				? ''
-				: undefined}
-
 		<CollapsibleContentBlock
 			open={isExpanded(index, section)}
-			class="my-2"
-			icon={Brain}
-			title="Reasoning"
-			subtitle={reasoningSubtitle}
-			rawContent={section.content}
+			class="mt-0.5 mb-0.5"
+			title={getReasoningTitle(index, section)}
 			onToggle={() => toggleExpanded(index, section)}
+			{isStreaming}
+			classContent={config().renderThinkingAsMarkdown ? 'break-words leading-8' : 'whitespace-pre-wrap break-words leading-8'}
 		>
-			<div class="pt-3">
-				{#if renderThinkingAsMarkdown}
-					<MarkdownContent content={section.content} attachments={message?.extra} />
-				{:else}
-					<div class="text-xs leading-relaxed break-words whitespace-pre-wrap">
-						{section.content}
-					</div>
+			{#if config().renderThinkingAsMarkdown}
+				<MarkdownContent content={section.content} />
+			{:else}
+				{section.content}
+				{#if isStreaming}
+					<span class="animate-pulse">▍</span>
 				{/if}
-			</div>
+			{/if}
 		</CollapsibleContentBlock>
 	{:else if section.type === AgenticSectionType.REASONING_PENDING}
-		{@const reasoningTitle = isStreaming ? 'Reasoning...' : 'Reasoning'}
-		{@const reasoningSubtitle = isStreaming ? '' : hasReasoningError ? 'Error' : 'Cancelled'}
-
 		<CollapsibleContentBlock
 			open={isExpanded(index, section)}
-			class="my-2"
-			icon={Brain}
-			title={reasoningTitle}
-			subtitle={reasoningSubtitle}
-			rawContent={section.content}
+			class="mt-0.5 mb-0.5"
+			title={getReasoningTitle(index, section)}
 			{isStreaming}
 			onToggle={() => toggleExpanded(index, section)}
+			classContent={config().renderThinkingAsMarkdown ? 'break-words leading-8' : 'whitespace-pre-wrap break-words leading-8'}
 		>
-			<div class="pt-3">
-				{#if renderThinkingAsMarkdown}
-					<MarkdownContent content={section.content} attachments={message?.extra} />
-				{:else}
-					<div class="text-xs leading-relaxed break-words whitespace-pre-wrap">
-						{section.content}
-					</div>
+			{#if config().renderThinkingAsMarkdown}
+				<MarkdownContent content={section.content} />
+			{:else}
+				{section.content}
+				{#if isStreaming}
+					<span class="animate-pulse">▍</span>
 				{/if}
-			</div>
+			{/if}
 		</CollapsibleContentBlock>
 	{/if}
 {/snippet}
@@ -402,7 +417,7 @@
 	.agentic-content {
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
+		gap: 0.25rem;
 		width: 100%;
 		max-width: 48rem;
 	}

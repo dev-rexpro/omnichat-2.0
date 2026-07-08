@@ -26,14 +26,15 @@
 	<Tooltip.Root>
 		<Tooltip.Trigger>
 			<Button
-				class="h-8 w-8 rounded-full p-0 {isRecording
-					? 'animate-pulse bg-red-500 text-white hover:bg-red-600'
+				variant="ghost"
+				class="h-8 w-8 rounded-full p-0 hover:bg-accent! {isRecording
+					? 'animate-pulse bg-red-500 text-white hover:bg-red-600!'
 					: ''}"
-				disabled={disabled || isLoading || !hasAudioModality}
+				disabled={disabled || isLoading}
 				onclick={onMicClick}
 				type="button"
 			>
-				<span class="sr-only">{isRecording ? 'Stop recording' : 'Start recording'}</span>
+				<span class="sr-only">{isRecording ? 'Stop recording' : 'Voice Input'}</span>
 
 				{#if isRecording}
 					<Square class="h-4 w-4 animate-pulse fill-white" />
@@ -43,10 +44,8 @@
 			</Button>
 		</Tooltip.Trigger>
 
-		{#if !hasAudioModality}
-			<Tooltip.Content>
-				<p>Current model does not support audio</p>
-			</Tooltip.Content>
-		{/if}
+		<Tooltip.Content>
+			<p>{isRecording ? 'Stop recording' : 'Voice Input'}</p>
+		</Tooltip.Content>
 	</Tooltip.Root>
 </div>
