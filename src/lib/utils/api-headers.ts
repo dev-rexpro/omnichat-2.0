@@ -3,7 +3,7 @@ import { config } from '$lib/stores/settings.svelte';
 import { CORS_PROXY_HEADER_PREFIX, REDACTED_HEADERS, SETTINGS_KEYS } from '$lib/constants';
 import { redactValue } from './redact';
 
-const PROVIDER_DEFAULT_BASE_URLS: Record<string, string> = {
+export const PROVIDER_DEFAULT_BASE_URLS: Record<string, string> = {
 	openrouter: 'https://openrouter.ai/api/v1',
 	groq: 'https://api.groq.com/openai/v1',
 	huggingface: 'https://router.huggingface.co/v1',
@@ -37,22 +37,26 @@ export function getAuthHeaders(): Record<string, string> {
 	const currentConfig = config();
 	const providerName = currentConfig[SETTINGS_KEYS.PROVIDER_NAME]?.toString() || 'openrouter';
 	const providerApiKey = currentConfig[SETTINGS_KEYS.PROVIDER_API_KEY]?.toString().trim();
+	const providerBaseUrl = currentConfig[SETTINGS_KEYS.PROVIDER_BASE_URL]?.toString().trim();
+
+	const headers: Record<string, string> = {};
+
+	const baseUrl = providerBaseUrl || PROVIDER_DEFAULT_BASE_URLS[providerName] || '';
+	if (baseUrl) {
+		headers['x-provider-base-url'] = baseUrl;
+	}
 
 	if (providerApiKey) {
 		if (providerName === 'anthropic') {
-			return {
-				'x-api-key': providerApiKey,
-				'anthropic-version': '2023-06-01',
-				'Content-Type': 'application/json'
-			};
+			headers['x-api-key'] = providerApiKey;
+			headers['anthropic-version'] = '2023-06-01';
+			headers['Content-Type'] = 'application/json';
+		} else {
+			headers['Authorization'] = `Bearer ${providerApiKey}`;
 		}
-		if (providerName === 'azure') {
-			return { Authorization: `Bearer ${providerApiKey}` };
-		}
-		return { Authorization: `Bearer ${providerApiKey}` };
 	}
 
-	return {};
+	return headers;
 }
 
 export function getProviderConfig() {
@@ -76,32 +80,23 @@ export function resolveApiUrl(path: string): string {
 	}
 
 	const providerConfig = getProviderConfig();
-	const { baseUrl, providerName } = providerConfig;
-	const providerBase = baseUrl.replace(/\/$/, '');
+	if (!providerConfig) {
+		return path;
+	}
+
 	const normalizedPath = path.replace(/^\.\//, '').replace(/^\/+/, '/');
-
-	if (providerName === 'azure') {
-		const relative = normalizedPath.replace(/^\/?v1\//, '/');
-		return `${providerBase}${relative.startsWith('/') ? relative : `/${relative}`}`;
-	}
-
-	if (providerName === 'bedrock') {
-		const p = normalizedPath.startsWith('/') ? normalizedPath : `/${normalizedPath}`;
-		return `${providerBase}${p}`;
-	}
-
-	if (normalizedPath.startsWith('/v1/') || normalizedPath.startsWith('v1/')) {
-		const relative = normalizedPath.replace(/^\/?v1\//, '/');
-		return `${providerBase}${relative.startsWith('/') ? relative : `/${relative}`}`;
-	}
-
-	const p = normalizedPath.startsWith('/') ? normalizedPath : `/${normalizedPath}`;
-	return `${providerBase}${p}`;
+	return '/api/proxy/' + providerConfig.providerName + (normalizedPath.startsWith('/') ? normalizedPath : '/' + normalizedPath);
 }
 
 export function getProviderBaseUrl(providerName: string): string {
 	return PROVIDER_DEFAULT_BASE_URLS[providerName] || '';
 }
+
+export function isRemoteProvider(providerName: string): boolean {
+	return !!PROVIDER_DEFAULT_BASE_URLS[providerName] && providerName !== 'custom';
+}
+
+
 
 export function isCorsProxyRequired(providerName: string): boolean {
 	return PROVIDERS_REQUIRING_CORS_PROXY.has(providerName);
@@ -167,4 +162,15 @@ export function sanitizeHeaders(
 	}
 
 	return sanitized;
+}
+
+
+export function resolveProxyApiUrl(path: string): string {
+	const providerConfig = getProviderConfig();
+	if (!providerConfig || !isRemoteProvider(providerConfig.providerName)) {
+		return resolveApiUrl(path);
+	}
+
+	const normalized = path.replace(/^\.\//, '').replace(/^\/+/, '/');
+	return '/api/proxy/' + providerConfig.providerName + (normalized.startsWith('/') ? normalized : '/' + normalized);
 }

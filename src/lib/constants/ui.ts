@@ -32,6 +32,6 @@ export const SIDEBAR_ACTIONS_ITEMS: DesktopIconStripItem[] = [
 		icon: Settings,
 		tooltip: 'Settings',
 		route: `${ROUTES.SETTINGS}/general`,
-		activeUrlIncludes: '#/settings'
+		activeRoutePrefix: '/settings'
 	}
 ];

@@ -10,6 +10,7 @@
 
 import { modelsStore, modelOptions, selectedModelId } from '$lib/stores/models.svelte';
 import { isRouterMode } from '$lib/stores/server.svelte';
+import { getProviderConfig } from '$lib/utils/api-headers';
 import { chatStore } from '$lib/stores/chat.svelte';
 import { activeMessages } from '$lib/stores/conversations.svelte';
 
@@ -21,8 +22,9 @@ export function useChatScreenActiveModel() {
 
 	const activeModelId = $derived.by(() => {
 		const options = modelOptions();
+		const provider = getProviderConfig();
 
-		if (!isRouter) {
+		if (!isRouter && !provider) {
 			return options.length > 0 ? options[0].model : null;
 		}
 

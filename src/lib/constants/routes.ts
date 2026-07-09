@@ -16,15 +16,15 @@ export const SETTINGS_SECTION_SLUGS = {
 
 export const ROUTES = {
 	/** Root — start of the app. */
-	START: '#/',
+	START: '/',
 	/** New chat — root with new chat query param. */
-	NEW_CHAT: `?${NEW_CHAT_PARAM}=true#/`,
+	NEW_CHAT: `/?${NEW_CHAT_PARAM}=true`,
 	/** Chat base — for dynamic chat URLs use RouterService. */
-	CHAT: '#/chat',
+	CHAT: '/chat',
 	/** MCP servers. */
-	MCP_SERVERS: '#/mcp-servers',
+	MCP_SERVERS: '/mcp-servers',
 	/** Settings base — for dynamic settings URLs use RouterService. */
-	SETTINGS: '#/settings',
+	SETTINGS: '/settings',
 	/** Search — mobile-only full-page conversation search. */
-	SEARCH: '#/search'
+	SEARCH: '/search'
 } as const;

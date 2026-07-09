@@ -25,6 +25,8 @@ const THINKING_KWARG_VARS = ['enable_thinking', 'reasoning_effort', 'thinking_bu
  */
 const THINKING_TAG_PATTERNS: Array<[string, string | null]> = [
 	['<think>', '</think>'],
+	['<thought>', '</thought>'],
+	['<thinking>', '</thinking>'],
 	['<|channel>thought', '<|channel|>'],
 	['<|think|>', '</|think|>'],
 	['<seed:think|>', '</seed:think|>'],

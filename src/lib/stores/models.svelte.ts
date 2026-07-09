@@ -159,6 +159,29 @@ class ModelsStore {
 			return this.buildModalities(props.modalities);
 		}
 
+		// Fallback heuristic for remote/provider models
+		const id = model?.model || model?.id || modelId;
+		if (id) {
+			const lowered = id.toLowerCase();
+			const hasVision =
+				lowered.includes('vision') ||
+				lowered.includes('gpt-4o') ||
+				lowered.includes('gpt-4-') ||
+				lowered.includes('claude-3') ||
+				lowered.includes('gemini-') ||
+				lowered.includes('pixtral') ||
+				lowered.includes('scout') ||
+				lowered.includes('multimodal') ||
+				(lowered.includes('qwen') && lowered.includes('vl'));
+
+			const hasAudio = lowered.includes('audio') || lowered.includes('gemini-');
+			const hasVideo = lowered.includes('video') || lowered.includes('gemini-');
+
+			if (hasVision || hasAudio || hasVideo) {
+				return { vision: hasVision, audio: hasAudio, video: hasVideo };
+			}
+		}
+
 		return null;
 	}
 
@@ -211,7 +234,7 @@ class ModelsStore {
 
 	isModelLoaded(modelId: string): boolean {
 		const providerConfig = getProviderConfig();
-		if (providerConfig) {
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') {
 			return this.models.some((m) => m.model === modelId);
 		}
 
@@ -335,7 +358,7 @@ class ModelsStore {
 
 	private async runFetch(): Promise<void> {
 		const providerConfig = getProviderConfig();
-		if (providerConfig) {
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') {
 			await this.fetchProviderModels(providerConfig);
 			return;
 		}
@@ -513,7 +536,8 @@ class ModelsStore {
 		const cached = this.modelPropsCache.get(modelId);
 		if (cached) return cached;
 
-		if (getProviderConfig()) return null;
+		const providerConfig = getProviderConfig();
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') return null;
 
 		if (serverStore.isRouterMode && !this.isModelLoaded(modelId)) {
 			return null;
@@ -949,7 +973,8 @@ class ModelsStore {
 	}
 
 	async loadModel(modelId: string): Promise<void> {
-		if (getProviderConfig()) return;
+		const providerConfig = getProviderConfig();
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') return;
 		if (this.isModelLoaded(modelId)) return;
 		if (this.modelLoadingStates.get(modelId)) return;
 
@@ -977,7 +1002,8 @@ class ModelsStore {
 	}
 
 	async unloadModel(modelId: string): Promise<void> {
-		if (getProviderConfig()) return;
+		const providerConfig = getProviderConfig();
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') return;
 		if (!this.isModelLoaded(modelId)) return;
 		if (this.modelLoadingStates.get(modelId)) return;
 

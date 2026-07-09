@@ -62,7 +62,8 @@ function getAudioInputFormat(mimeType: string): AudioInputFormat {
 }
 
 function isProviderMode(): boolean {
-	return getProviderConfig() !== null;
+	const current = getProviderConfig();
+	return current !== null && current.providerName !== 'llamacpp';
 }
 
 interface ResumableStreamState {
@@ -78,10 +79,8 @@ function streamStorageKey(conversationId: string): string {
 	return STREAM_RESUME_LOCALSTORAGE_KEY_PREFIX + conversationId;
 }
 
-const REASONING_START_TAG = '<think>';
-const REASONING_END_TAG = '</think>';
-const REASONING_START_LEN = REASONING_START_TAG.length;
-const REASONING_END_LEN = REASONING_END_TAG.length;
+const START_TAGS = ['<think>', '<thought>', '<thinking>'];
+const END_TAGS = ['</think>', '</thought>', '</thinking>'];
 
 interface ReasoningExtractionResult {
 	content: string;
@@ -96,10 +95,19 @@ function processReasoningFromContent(
 	thinkingBuffer: string
 ): ReasoningExtractionResult {
 	if (inThinkingBlock) {
-		const endIdx = text.indexOf(REASONING_END_TAG);
-		if (endIdx !== -1) {
-			const reasoning = thinkingBuffer + text.substring(0, endIdx);
-			const remaining = text.substring(endIdx + REASONING_END_LEN);
+		let firstEndIdx = -1;
+		let matchedEndTag = '';
+		for (const tag of END_TAGS) {
+			const idx = text.indexOf(tag);
+			if (idx !== -1 && (firstEndIdx === -1 || idx < firstEndIdx)) {
+				firstEndIdx = idx;
+				matchedEndTag = tag;
+			}
+		}
+
+		if (firstEndIdx !== -1) {
+			const reasoning = thinkingBuffer + text.substring(0, firstEndIdx);
+			const remaining = text.substring(firstEndIdx + matchedEndTag.length);
 			const rest = processReasoningFromContent(remaining, false, '');
 
 			return {
@@ -113,21 +121,39 @@ function processReasoningFromContent(
 		return { content: '', reasoning: '', inThinkingBlock: true, newThinkingBuffer: thinkingBuffer + text };
 	}
 
-	const startIdx = text.indexOf(REASONING_START_TAG);
-	if (startIdx === -1) {
+	let firstStartIdx = -1;
+	let matchedStartTag = '';
+	for (const tag of START_TAGS) {
+		const idx = text.indexOf(tag);
+		if (idx !== -1 && (firstStartIdx === -1 || idx < firstStartIdx)) {
+			firstStartIdx = idx;
+			matchedStartTag = tag;
+		}
+	}
+
+	if (firstStartIdx === -1) {
 		return { content: text, reasoning: '', inThinkingBlock: false, newThinkingBuffer: '' };
 	}
 
-	const before = text.substring(0, startIdx);
-	const after = text.substring(startIdx + REASONING_START_LEN);
-	const endIdx = after.indexOf(REASONING_END_TAG);
+	const before = text.substring(0, firstStartIdx);
+	const after = text.substring(firstStartIdx + matchedStartTag.length);
 
-	if (endIdx === -1) {
+	let firstEndIdx = -1;
+	let matchedEndTag = '';
+	for (const tag of END_TAGS) {
+		const idx = after.indexOf(tag);
+		if (idx !== -1 && (firstEndIdx === -1 || idx < firstEndIdx)) {
+			firstEndIdx = idx;
+			matchedEndTag = tag;
+		}
+	}
+
+	if (firstEndIdx === -1) {
 		return { content: before, reasoning: '', inThinkingBlock: true, newThinkingBuffer: after };
 	}
 
-	const thinkContent = after.substring(0, endIdx);
-	const afterEnd = after.substring(endIdx + REASONING_END_LEN);
+	const thinkContent = after.substring(0, firstEndIdx);
+	const afterEnd = after.substring(firstEndIdx + matchedEndTag.length);
 	const rest = processReasoningFromContent(afterEnd, false, '');
 
 	return {

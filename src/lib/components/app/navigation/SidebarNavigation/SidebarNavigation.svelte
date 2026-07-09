@@ -62,7 +62,7 @@
 	// render guard below). Collapse it as we enter /search so it doesn't
 	// reappear expanded when the user navigates back via the back button.
 	$effect(() => {
-		if (isMobile.current && page.url.hash.includes(ROUTES.SEARCH)) {
+		if (isMobile.current && page.url.pathname.includes(ROUTES.SEARCH)) {
 			isExpandedMode = false;
 		}
 	});
@@ -141,7 +141,7 @@
 
 <svelte:window onkeydown={handleKeydown} bind:innerWidth />
 
-{#if innerWidth > 768 || (!page.url.hash.includes(ROUTES.SETTINGS) && !page.url.hash.includes(ROUTES.MCP_SERVERS) && !page.url.hash.includes(ROUTES.SEARCH))}
+{#if innerWidth > 768 || (!page.url.pathname.startsWith(ROUTES.SETTINGS) && page.url.pathname !== ROUTES.MCP_SERVERS && page.url.pathname !== ROUTES.SEARCH)}
 	<aside
 		class={[
 			// Layout & positioning

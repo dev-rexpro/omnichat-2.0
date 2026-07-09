@@ -15,7 +15,8 @@ export const RECOMMENDED_MCP_SERVERS: RecommendedMCPServer[] = [
 		description: 'Search the web and retrieve relevant content.',
 		url: 'https://mcp.exa.ai/mcp',
 		enabled: false,
-		requestTimeoutSeconds: DEFAULT_MCP_CONFIG.requestTimeoutSeconds
+		requestTimeoutSeconds: DEFAULT_MCP_CONFIG.requestTimeoutSeconds,
+		useProxy: true
 	},
 	{
 		id: 'huggingface-mcp',
@@ -24,7 +25,8 @@ export const RECOMMENDED_MCP_SERVERS: RecommendedMCPServer[] = [
 			'Browse models, datasets, spaces and machine learning papers from the Hugging Face hub.',
 		url: 'https://huggingface.co/mcp',
 		enabled: false,
-		requestTimeoutSeconds: DEFAULT_MCP_CONFIG.requestTimeoutSeconds
+		requestTimeoutSeconds: DEFAULT_MCP_CONFIG.requestTimeoutSeconds,
+		useProxy: true
 	}
 ];
 

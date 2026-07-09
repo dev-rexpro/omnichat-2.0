@@ -43,25 +43,42 @@ function deriveSingleTurnSections(
 	isStreaming: boolean = false
 ): AgenticSection[] {
 	const sections: AgenticSection[] = [];
+	let reasoning = message.reasoningContent || '';
+	let content = message.content || '';
 
-	// 1. Reasoning content (from dedicated field)
-	if (message.reasoningContent) {
+	// Fallback: If reasoningContent is empty but content contains think/thought/thinking tags,
+	// extract them dynamically for correct UI display.
+	if (!reasoning && content) {
+		const regex = /<(think|thought|thinking)>([\s\S]*?)<\/\1>/gi;
+		const matches = [...content.matchAll(regex)];
+		if (matches.length > 0) {
+			let extractedReasoning = '';
+			for (const m of matches) {
+				extractedReasoning += m[2] + '\n';
+			}
+			reasoning = extractedReasoning.trim();
+			content = content.replace(regex, '');
+		}
+	}
+
+	// 1. Reasoning content (from dedicated field or fallback)
+	if (reasoning) {
 		const toolCalls = parseToolCalls(message.toolCalls);
 		const hasContentAfterReasoning =
-			!!message.content?.trim() || toolCalls.length > 0 || streamingToolCalls.length > 0;
+			!!content.trim() || toolCalls.length > 0 || streamingToolCalls.length > 0;
 		const isPending = isStreaming && !hasContentAfterReasoning;
 		sections.push({
 			type: isPending ? AgenticSectionType.REASONING_PENDING : AgenticSectionType.REASONING,
-			content: message.reasoningContent,
+			content: reasoning,
 			wasInterrupted: !isStreaming && !hasContentAfterReasoning
 		});
 	}
 
 	// 2. Text content
-	if (message.content?.trim()) {
+	if (content.trim()) {
 		sections.push({
 			type: AgenticSectionType.TEXT,
-			content: message.content
+			content: content
 		});
 	}
 

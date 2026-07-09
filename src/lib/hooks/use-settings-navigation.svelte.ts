@@ -17,7 +17,7 @@ export function useSettingsNavigation() {
 
 	beforeNavigate(({ to, from }) => {
 		if (to?.route?.id?.startsWith('/settings') && !from?.route?.id?.startsWith('/settings')) {
-			settingsReferrer.url = window.location.hash || ROUTES.START;
+			settingsReferrer.url = (from?.url ? from.url.pathname + from.url.search : '') || ROUTES.START;
 		}
 	});
 

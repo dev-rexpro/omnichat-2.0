@@ -99,7 +99,7 @@ class MCPStore {
 	private activeFlowCount = 0;
 
 	get isProxyAvailable(): boolean {
-		return serverStore.props?.cors_proxy_enabled ?? false;
+		return true;
 	}
 
 	/**

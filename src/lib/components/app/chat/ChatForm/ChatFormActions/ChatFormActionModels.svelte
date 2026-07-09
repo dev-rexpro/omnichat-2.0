@@ -7,6 +7,7 @@
 		selectedModelName
 	} from '$lib/stores/models.svelte';
 	import { isRouterMode, serverError } from '$lib/stores/server.svelte';
+	import { getProviderConfig } from '$lib/utils/api-headers';
 	import { ModelsSelectorDropdown, ModelsSelectorSheet } from '$lib/components/app';
 	import { isMobile } from '$lib/stores/viewport.svelte';
 	import { activeMessages } from '$lib/stores/conversations.svelte';
@@ -82,8 +83,9 @@
 
 	let activeModelId = $derived.by(() => {
 		const options = modelOptions();
+		const provider = getProviderConfig();
 
-		if (!isRouter) {
+		if (!isRouter && !provider) {
 			return options.length > 0 ? options[0].model : null;
 		}
 

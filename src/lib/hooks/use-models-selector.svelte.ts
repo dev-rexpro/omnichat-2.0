@@ -65,7 +65,10 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 	const updating = $derived(modelsUpdating());
 	const activeId = $derived(selectedModelId());
 	const isRouter = $derived(isRouterMode());
-	const isProvider = $derived(getProviderConfig() !== null);
+	const isProvider = $derived.by(() => {
+		const providerConfig = getProviderConfig();
+		return providerConfig !== null && providerConfig.providerName !== 'llamacpp';
+	});
 	const serverModel = $derived(singleModelName());
 
 	const currentModel = $derived(opts.currentModel());

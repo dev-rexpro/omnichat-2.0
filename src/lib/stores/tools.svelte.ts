@@ -388,7 +388,8 @@ class ToolsStore {
 		this._toolsEndpointUnreachable = false;
 
 		try {
-			if (getProviderConfig()) {
+			const providerConfig = getProviderConfig();
+			if (providerConfig && providerConfig.providerName !== 'llamacpp') {
 				this._builtinTools = [];
 				return;
 			}

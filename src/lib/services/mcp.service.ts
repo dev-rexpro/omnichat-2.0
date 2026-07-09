@@ -263,16 +263,17 @@ export class MCPService {
 
 					if (requestUrlStr) {
 						const parsedRequestUrl = new URL(requestUrlStr, window.location.origin);
-						if (
-							parsedRequestUrl.origin === window.location.origin &&
-							!parsedRequestUrl.pathname.includes(CORS_PROXY_ENDPOINT)
-						) {
-							const originalConfigUrl = new URL(config.url);
-							const realTargetUrl = new URL(
-								parsedRequestUrl.pathname + parsedRequestUrl.search,
-								originalConfigUrl.origin
-							);
-							const proxiedUrl = buildProxiedUrl(realTargetUrl.href);
+						if (!parsedRequestUrl.pathname.includes(CORS_PROXY_ENDPOINT)) {
+							let targetUrlStr = requestUrlStr;
+							if (parsedRequestUrl.origin === window.location.origin) {
+								const originalConfigUrl = new URL(config.url);
+								const realTargetUrl = new URL(
+									parsedRequestUrl.pathname + parsedRequestUrl.search,
+									originalConfigUrl.origin
+								);
+								targetUrlStr = realTargetUrl.href;
+							}
+							const proxiedUrl = buildProxiedUrl(targetUrlStr);
 
 							if (typeof input === 'string') {
 								input = proxiedUrl.href;
@@ -446,17 +447,18 @@ export class MCPService {
 			};
 		}
 
-		if (config.transport === MCPTransportType.SSE) {
-			const url = useProxy ? buildProxiedUrl(config.url) : new URL(config.url);
-			const { fetch: diagnosticFetch, disable: stopPhaseLogging } = this.createDiagnosticFetch(
-				serverName,
-				config,
-				requestInit,
-				url,
-				useProxy,
-				onLog
-			);
+		const isSSE = config.transport === MCPTransportType.SSE;
+		const url = useProxy ? buildProxiedUrl(config.url) : new URL(config.url);
+		const { fetch: diagnosticFetch, disable: stopPhaseLogging } = this.createDiagnosticFetch(
+			serverName,
+			config,
+			requestInit,
+			url,
+			useProxy,
+			onLog
+		);
 
+		if (isSSE) {
 			if (import.meta.env.DEV && import.meta.env.VITE_DEBUG) {
 				console.log(`[MCPService] Creating SSE transport for ${url.href}`);
 			}
@@ -472,53 +474,19 @@ export class MCPService {
 			};
 		}
 
-		const url = useProxy ? buildProxiedUrl(config.url) : new URL(config.url);
-		const { fetch: diagnosticFetch, disable: stopPhaseLogging } = this.createDiagnosticFetch(
-			serverName,
-			config,
-			requestInit,
-			url,
-			useProxy,
-			onLog
-		);
-
-		if (useProxy && import.meta.env.DEV && import.meta.env.VITE_DEBUG) {
-			console.log(`[MCPService] Using CORS proxy for ${config.url} -> ${url.href}`);
+		// Otherwise, explicitly use Streamable HTTP
+		if (import.meta.env.DEV && import.meta.env.VITE_DEBUG) {
+			console.log(`[MCPService] Creating StreamableHTTP transport for ${url.href}`);
 		}
 
-		try {
-			if (import.meta.env.DEV && import.meta.env.VITE_DEBUG) {
-				console.log(`[MCPService] Creating StreamableHTTP transport for ${url.href}`);
-			}
-
-			return {
-				transport: new StreamableHTTPClientTransport(url, {
-					requestInit,
-					fetch: diagnosticFetch
-				}),
-				type: MCPTransportType.STREAMABLE_HTTP,
-				stopPhaseLogging
-			};
-		} catch (httpError) {
-			console.warn(`[MCPService] StreamableHTTP failed, trying SSE transport...`, httpError);
-
-			try {
-				return {
-					transport: new SSEClientTransport(url, {
-						requestInit,
-						fetch: diagnosticFetch,
-						eventSourceInit: { fetch: diagnosticFetch }
-					}),
-					type: MCPTransportType.SSE,
-					stopPhaseLogging
-				};
-			} catch (sseError) {
-				const httpMsg = httpError instanceof Error ? httpError.message : String(httpError);
-				const sseMsg = sseError instanceof Error ? sseError.message : String(sseError);
-
-				throw new Error(`Failed to create transport. StreamableHTTP: ${httpMsg}; SSE: ${sseMsg}`);
-			}
-		}
+		return {
+			transport: new StreamableHTTPClientTransport(url, {
+				requestInit,
+				fetch: diagnosticFetch
+			}),
+			type: MCPTransportType.STREAMABLE_HTTP,
+			stopPhaseLogging
+		};
 	}
 
 	/**
@@ -576,17 +544,12 @@ export class MCPService {
 		onPhase?: MCPPhaseCallback,
 		listChangedHandlers?: ListChangedHandlers
 	): Promise<MCPConnection> {
-		// Guard against direct browser connections to remote SSE servers without proxy or in API provider mode
 		const isRemoteSse = serverConfig.url.startsWith('https://') || 
 			(serverConfig.url.startsWith('http://') && !serverConfig.url.includes('localhost') && !serverConfig.url.includes('127.0.0.1') && !serverConfig.url.includes('::1'));
 		
-		const isProxyUnavailable = !serverConfig.useProxy || getProviderConfig() !== null;
-
-		if (isRemoteSse && isProxyUnavailable) {
-			const errorMsg = getProviderConfig()
-				? 'MCP servers require a local proxy, which is not available in API Provider mode.'
-				: 'Direct browser connection to remote HTTP MCP servers is blocked by CORS. Please enable "Use Proxy" in settings.';
-			throw new Error(errorMsg);
+		if (isRemoteSse) {
+			// Automatically use proxy for remote HTTP MCP connections to prevent CORS blocking universally.
+			serverConfig.useProxy = true;
 		}
 
 		const startTime = performance.now();
@@ -606,7 +569,7 @@ export class MCPService {
 			console.log(`[MCPService][${serverName}] Creating transport...`);
 		}
 
-		const {
+		let {
 			transport,
 			type: transportType,
 			stopPhaseLogging
@@ -614,7 +577,7 @@ export class MCPService {
 
 		// Setup WebSocket reconnection handler
 		if (transportType === MCPTransportType.WEBSOCKET) {
-			transport.onclose = () => {
+			(transport as WebSocketClientTransport).onclose = () => {
 				console.log(`[MCPService][${serverName}] WebSocket closed, notifying for reconnection`);
 				onPhase?.(
 					MCPConnectionPhase.DISCONNECTED,
@@ -630,7 +593,7 @@ export class MCPService {
 			{ transportType }
 		);
 
-		const client = new Client(
+		let client = new Client(
 			{
 				name: effectiveClientInfo.name,
 				version: effectiveClientInfo.version ?? DEFAULT_CLIENT_VERSION
@@ -688,42 +651,96 @@ export class MCPService {
 			stopPhaseLogging();
 			client.onerror = runtimeErrorHandler;
 		} catch (error) {
-			client.onerror = runtimeErrorHandler;
-			const url =
-				(serverConfig.useProxy ?? false)
-					? buildProxiedUrl(serverConfig.url)
-					: new URL(serverConfig.url);
+			// If transport type was not explicitly configured and we attempted Streamable HTTP, fall back to SSE
+			if (!serverConfig.transport && transportType === MCPTransportType.STREAMABLE_HTTP) {
+				console.warn(
+					`[MCPService][${serverName}] StreamableHTTP connection failed, falling back to SSE...`,
+					error
+				);
+				try {
+					const fallbackConfig = { ...serverConfig, transport: MCPTransportType.SSE };
+					const fallback = this.createTransport(
+						serverName,
+						fallbackConfig,
+						(log) => onPhase?.(log.phase, log)
+					);
+					transport = fallback.transport;
+					transportType = fallback.type;
+					stopPhaseLogging = fallback.stopPhaseLogging;
 
-			onPhase?.(
-				MCPConnectionPhase.ERROR,
-				this.createLog(
-					MCPConnectionPhase.ERROR,
-					`Connection failed during initialize: ${
-						error instanceof Error ? error.message : String(error)
-					}`,
-					MCPLogLevel.ERROR,
-					{
-						error: this.summarizeError(error),
-						config: {
-							serverName,
-							configuredUrl: serverConfig.url,
-							effectiveUrl: url.href,
-							transportType,
-							useProxy: serverConfig.useProxy ?? false,
-							headers: sanitizeHeaders(
-								serverConfig.headers,
-								Object.keys(serverConfig.headers ?? {}),
-								MCP_PARTIAL_REDACT_HEADERS
-							),
-							credentials: serverConfig.credentials
+					onPhase?.(
+						MCPConnectionPhase.TRANSPORT_READY,
+						this.createLog(
+							MCPConnectionPhase.TRANSPORT_READY,
+							`Fallback Transport ready (${transportType})`
+						),
+						{ transportType }
+					);
+
+					// Create a new client to connect since the old client may have stored partial state
+					client = new Client(
+						{
+							name: effectiveClientInfo.name,
+							version: effectiveClientInfo.version ?? DEFAULT_CLIENT_VERSION
 						},
-						browser: this.getBrowserContext(url, serverConfig.useProxy ?? false),
-						hints: this.getConnectionHints(url, serverConfig, error)
-					}
-				)
-			);
+						{
+							capabilities: effectiveCapabilities,
+							listChanged: listChangedHandlers
+						}
+					);
 
-			throw error;
+					// Retry initialize request
+					onPhase?.(
+						MCPConnectionPhase.INITIALIZING,
+						this.createLog(MCPConnectionPhase.INITIALIZING, 'Sending initialize request (SSE fallback)...')
+					);
+
+					await client.connect(transport);
+					stopPhaseLogging();
+					client.onerror = runtimeErrorHandler;
+				} catch (fallbackError) {
+					client.onerror = runtimeErrorHandler;
+					// Throw the original StreamableHTTP error, it is usually more descriptive
+					throw error;
+				}
+			} else {
+				client.onerror = runtimeErrorHandler;
+				const url =
+					(serverConfig.useProxy ?? false)
+						? buildProxiedUrl(serverConfig.url)
+						: new URL(serverConfig.url);
+
+				onPhase?.(
+					MCPConnectionPhase.ERROR,
+					this.createLog(
+						MCPConnectionPhase.ERROR,
+						`Connection failed during initialize: ${
+							error instanceof Error ? error.message : String(error)
+						}`,
+						MCPLogLevel.ERROR,
+						{
+							error: this.summarizeError(error),
+							config: {
+								serverName,
+								configuredUrl: serverConfig.url,
+								effectiveUrl: url.href,
+								transportType,
+								useProxy: serverConfig.useProxy ?? false,
+								headers: sanitizeHeaders(
+									serverConfig.headers,
+									Object.keys(serverConfig.headers ?? {}),
+									MCP_PARTIAL_REDACT_HEADERS
+								),
+								credentials: serverConfig.credentials
+							},
+							browser: this.getBrowserContext(url, serverConfig.useProxy ?? false),
+							hints: this.getConnectionHints(url, serverConfig, error)
+						}
+					)
+				);
+
+				throw error;
+			}
 		}
 
 		const serverVersion = client.getServerVersion();

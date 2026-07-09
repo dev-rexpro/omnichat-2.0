@@ -490,7 +490,7 @@
 	/>
 
 	<div
-		class="bg-white/70 dark:bg-muted/40 border border-black/10 dark:border-white/10 shadow-sm outline-none text-foreground overflow-hidden rounded-[20px] backdrop-blur-md {disabled
+		class="bg-white/70 dark:bg-muted/40 border border-black/10 dark:border-white/10 shadow-sm outline-none text-foreground overflow-hidden rounded-[20px] backdrop-blur-md transition-all focus-within:shadow-md bg-clip-padding {disabled
 			? 'cursor-not-allowed opacity-60'
 			: ''}"
 		data-slot="input-area"
@@ -506,7 +506,7 @@
 		/>
 
 		<div
-			class="flex-column relative min-h-12 items-center rounded-4xl md:rounded-3xl py-2 pb-2.25 shadow-sm transition-all focus-within:shadow-md md:py-3!"
+			class="flex-column relative min-h-12 items-center rounded-[20px] py-2 pb-2.25 md:py-3!"
 			onpaste={handlePaste}
 		>
 			<ChatFormTextarea
@@ -566,3 +566,11 @@
 		}
 	}}
 />
+
+<style>
+	[data-slot='input-area'] {
+		background-clip: padding-box;
+		border-width: 1px !important;
+		border-radius: 20px;
+	}
+</style>

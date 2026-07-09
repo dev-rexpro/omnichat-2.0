@@ -5,18 +5,19 @@
 
 import { browser } from '$app/environment';
 import { MimeTypeApplication, MimeTypeImage } from '$lib/enums';
-import * as pdfjs from 'pdfjs-dist';
+let pdfjs: typeof import('pdfjs-dist') | null = null;
 
 type TextContent = {
 	items: Array<{ str: string }>;
 };
 
 if (browser) {
+	pdfjs = await import('pdfjs-dist');
 	// Import worker as text and create blob URL for inline bundling
 	import('pdfjs-dist/build/pdf.worker.min.mjs?raw')
 		.then((workerModule) => {
 			const workerBlob = new Blob([workerModule.default], { type: 'application/javascript' });
-			pdfjs.GlobalWorkerOptions.workerSrc = URL.createObjectURL(workerBlob);
+			pdfjs!.GlobalWorkerOptions.workerSrc = URL.createObjectURL(workerBlob);
 		})
 		.catch(() => {
 			console.warn('Failed to load PDF.js worker, PDF processing may not work');
@@ -57,7 +58,7 @@ export async function convertPDFToText(file: File): Promise<string> {
 
 	try {
 		const buffer = await getFileAsBuffer(file);
-		const pdf = await pdfjs.getDocument({ data: buffer }).promise;
+		const pdf = await pdfjs!.getDocument({ data: buffer }).promise;
 		const numPages = pdf.numPages;
 
 		const textContentPromises: Promise<TextContent>[] = [];
@@ -94,7 +95,7 @@ export async function convertPDFToImage(file: File, scale: number = 1.5): Promis
 
 	try {
 		const buffer = await getFileAsBuffer(file);
-		const doc = await pdfjs.getDocument({ data: buffer }).promise;
+		const doc = await pdfjs!.getDocument({ data: buffer }).promise;
 		const pages: Promise<string>[] = [];
 
 		for (let i = 1; i <= doc.numPages; i++) {

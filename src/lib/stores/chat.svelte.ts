@@ -204,7 +204,8 @@ class ChatStore {
 	 */
 	async probeServerStream(convId: string): Promise<ApiStreamSession | null> {
 		if (!convId) return null;
-		if (getProviderConfig()) return null;
+		const providerConfig = getProviderConfig();
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') return null;
 		let listResp: Response;
 		try {
 			// POST the one conv id we are probing
@@ -233,7 +234,8 @@ class ChatStore {
 
 	async attachServerStream(convId: string, streamId?: string): Promise<void> {
 		if (!convId) return;
-		if (getProviderConfig()) return;
+		const providerConfig = getProviderConfig();
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') return;
 		if (this.chatStreamingStates.has(convId)) return;
 
 		// flip the spinner immediately, the user sees activity as soon as the conv becomes active.
@@ -440,7 +442,8 @@ class ChatStore {
 	}
 
 	async discoverActiveStream(convId: string): Promise<void> {
-		if (getProviderConfig()) return;
+		const providerConfig = getProviderConfig();
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') return;
 		if (this.chatStreamingStates.has(convId)) return;
 		if (this.chatLoadingStates.get(convId)) return;
 		if (this.discoveringConvs.has(convId)) return;
@@ -632,7 +635,8 @@ class ChatStore {
 		// fires before that finishes. read ids straight from the DB so the result does not depend
 		// on the store init race, and the sidebar spinners light up at first paint for every conv
 		// the user owns even if it has not been hydrated into the store yet
-		if (getProviderConfig()) return;
+		const providerConfig = getProviderConfig();
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') return;
 
 		let ids: string[];
 		try {
@@ -1061,9 +1065,20 @@ class ChatStore {
 
 		if (isRouterMode()) {
 			const conversationModel = this.getConversationModel(allMessages);
-			effectiveModel = modelOverride || selectedModelName() || conversationModel;
+			const isValidModel = conversationModel && modelsStore.models.some((m) => m.model === conversationModel);
+			effectiveModel =
+				modelOverride ||
+				selectedModelName() ||
+				(isValidModel ? conversationModel : undefined) ||
+				modelsStore.models[0]?.model;
 		} else if (getProviderConfig()) {
-			effectiveModel = modelOverride || selectedModelName() || this.getConversationModel(allMessages);
+			const conversationModel = this.getConversationModel(allMessages);
+			const isValidModel = conversationModel && modelsStore.models.some((m) => m.model === conversationModel);
+			effectiveModel =
+				modelOverride ||
+				selectedModelName() ||
+				(isValidModel ? conversationModel : undefined) ||
+				modelsStore.models[0]?.model;
 		}
 
 		if ((isRouterMode() || getProviderConfig()) && effectiveModel) {

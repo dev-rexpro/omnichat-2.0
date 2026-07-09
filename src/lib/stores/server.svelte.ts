@@ -27,7 +27,7 @@ class ServerStore {
 	 *
 	 */
 
-	props = $state<ApiLlamaCppServerProps | null>({} as ApiLlamaCppServerProps);
+	props = $state<ApiLlamaCppServerProps | null>(null);
 	loading = $state(false);
 	error = $state<string | null>(null);
 	role = $state<ServerRole | null>(ServerRole.MODEL);
@@ -42,11 +42,11 @@ class ServerStore {
 	 */
 
 	get defaultParams(): ApiLlamaCppServerProps['default_generation_settings']['params'] | null {
-		return null;
+		return this.props?.default_generation_settings?.params || null;
 	}
 
 	get contextSize(): number | null {
-		return null;
+		return this.props?.default_generation_settings?.n_ctx || null;
 	}
 
 	get uiSettings(): Record<string, string | number | boolean> | undefined {
@@ -54,11 +54,11 @@ class ServerStore {
 	}
 
 	get isRouterMode(): boolean {
-		return false;
+		return this.role === ServerRole.ROUTER;
 	}
 
 	get isModelMode(): boolean {
-		return true;
+		return this.role === ServerRole.MODEL;
 	}
 
 	/**
@@ -70,23 +70,61 @@ class ServerStore {
 	 */
 
 	async fetch(): Promise<void> {
-		this.props = {} as ApiLlamaCppServerProps;
+		const providerConfig = getProviderConfig();
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') {
+			this.props = null;
+			this.error = null;
+			this.role = ServerRole.MODEL;
+			return;
+		}
+
+		if (this.fetchPromise) return this.fetchPromise;
+
+		this.loading = true;
 		this.error = null;
-		this.role = ServerRole.MODEL;
+
+		this.fetchPromise = (async () => {
+			try {
+				const props = await PropsService.fetch();
+				this.props = props;
+				this.detectRole(props);
+			} catch (err) {
+				this.error = err instanceof Error ? err.message : String(err);
+				this.props = null;
+				throw err;
+			} finally {
+				this.loading = false;
+				this.fetchPromise = null;
+			}
+		})();
+
+		return this.fetchPromise;
 	}
 
 	clear(): void {
-		this.props = {} as ApiLlamaCppServerProps;
+		this.props = null;
 		this.error = null;
 		this.loading = false;
 		this.role = ServerRole.MODEL;
 		this.fetchPromise = null;
 	}
 
-	fetchQuiet(): void {
-		this.props = {} as ApiLlamaCppServerProps;
-		this.error = null;
-		this.role = ServerRole.MODEL;
+	async fetchQuiet(): Promise<void> {
+		const providerConfig = getProviderConfig();
+		if (providerConfig && providerConfig.providerName !== 'llamacpp') {
+			this.props = null;
+			this.error = null;
+			this.role = ServerRole.MODEL;
+			return;
+		}
+
+		try {
+			const props = await PropsService.fetch();
+			this.props = props;
+			this.detectRole(props);
+		} catch (err) {
+			console.warn('Quiet props fetch failed:', err);
+		}
 	}
 
 	/**
@@ -98,7 +136,7 @@ class ServerStore {
 	 */
 
 	private detectRole(props: ApiLlamaCppServerProps): void {
-		this.role = ServerRole.MODEL;
+		this.role = props.role || ServerRole.MODEL;
 	}
 }
 
